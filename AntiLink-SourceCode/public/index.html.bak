@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>AntiLink — Antigravity 局域网控制台</title>
+    
+    <!-- 引入 premium 字体与图标 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet" />
+    
+    <!-- 自定义样式 -->
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <!-- 全局状态指示与连接提示 -->
+    <div id="connection-toast" class="toast hidden">
+      <span class="material-symbols-rounded">cloud_off</span>
+      <span class="toast-text">连接已断开，正在尝试重连...</span>
+    </div>
+
+    <!-- 主容器 -->
+    <div id="app-container">
+      
+      <!-- 头部状态栏 -->
+      <header class="app-header">
+        <div class="brand">
+          <span class="logo-dot pulse-green"></span>
+          <h1 class="title">AntiLink</h1>
+        </div>
+        <div class="header-status">
+          <span id="ls-port-badge" class="badge">未连接 LS</span>
+        </div>
+      </header>
+
+      <!-- 视图区域 (SPA) -->
+      <main class="app-main">
+        
+        <!-- 1. 仪表板视图 (Dashboard) -->
+        <section id="view-dashboard" class="app-view">
+          <div class="section-title-wrap">
+            <h2 class="section-title">控制面板</h2>
+            <p class="section-subtitle">实时把控 AI 会话与待处理的动作审批</p>
+          </div>
+
+          <!-- 待审批请求看板 (琥珀色亮起) -->
+          <div id="pending-actions-card" class="card pending-card hidden">
+            <div class="card-header">
+              <span class="material-symbols-rounded amber-glow">warning</span>
+              <h3>待审批的敏感操作</h3>
+            </div>
+            <div id="pending-actions-list" class="pending-list">
+              <!-- 动态装载待审批项 -->
+            </div>
+          </div>
+
+          <!-- 状态指标卡片组 -->
+          <div class="status-grid">
+            <div class="card status-card">
+              <span class="material-symbols-rounded text-blue">forum</span>
+              <div class="status-info">
+                <span class="status-num" id="stat-convo-count">0</span>
+                <span class="status-label">总会话数</span>
+              </div>
+            </div>
+            <div class="card status-card">
+              <span class="material-symbols-rounded text-amber">pending_actions</span>
+              <div class="status-info">
+                <span class="status-num" id="stat-pending-count">0</span>
+                <span class="status-label">等待审批</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 最近活动 -->
+          <div class="section-title-wrap mt-6">
+            <h3 class="subsection-title">最新会话活动</h3>
+          </div>
+          <div id="recent-convos-list" class="convo-grid">
+            <div class="empty-state">
+              <span class="material-symbols-rounded">folder_open</span>
+              <p>暂无活跃会话</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. 会话列表视图 (Conversations) -->
+        <section id="view-conversations" class="app-view hidden">
+          <div class="section-title-wrap">
+            <h2 class="section-title">所有会话</h2>
+            <p class="section-subtitle">查看和追踪此电脑上的历史开发交互</p>
+          </div>
+          <div id="all-convos-list" class="convo-grid">
+            <!-- 动态填充 -->
+          </div>
+        </section>
+
+        <!-- 3. 会话详情视图 (Detail) -->
+        <section id="view-convo-detail" class="app-view hidden">
+          <div class="detail-header">
+            <button id="btn-back-to-list" class="btn-icon">
+              <span class="material-symbols-rounded">arrow_back_ios_new</span>
+            </button>
+            <div class="detail-title-wrap">
+              <h3 class="detail-title" id="detail-convo-id">会话详情</h3>
+              <p class="detail-subtitle" id="detail-convo-status">读取中...</p>
+            </div>
+          </div>
+
+          <!-- 详情页内部子标签栏 -->
+          <div class="detail-tabs">
+            <button class="detail-tab-item active" data-subview="chat">
+              <span class="material-symbols-rounded">chat</span>
+              聊天记录
+            </button>
+            <button class="detail-tab-item" data-subview="actions">
+              <span class="material-symbols-rounded">build</span>
+              操作审计 <span id="detail-pending-badge" class="badge active hidden">有审批</span>
+            </button>
+          </div>
+
+          <!-- 消息流动展示区 (纯聊天) -->
+          <div id="message-flow" class="message-flow">
+            <!-- 聊天泡泡 -->
+          </div>
+
+          <!-- 附件预览区 (仅在聊天标签下显示) -->
+          <div id="attachment-preview-container" class="attachment-preview-container hidden"></div>
+
+          <!-- 底部输入框 (仅在聊天标签下显示) -->
+          <div id="chat-input-container" class="chat-input-container">
+            <button id="btn-attach-file" class="btn-attach" title="上传图片或文件">
+              <span class="material-symbols-rounded">add_circle</span>
+            </button>
+            <input type="file" id="chat-file-input" class="hidden" multiple />
+            <input type="text" id="chat-input-field" placeholder="给 AI 发送新指令..." autocomplete="off" />
+            <button id="btn-send-message" class="btn-send">
+              <span class="material-symbols-rounded">send</span>
+            </button>
+          </div>
+
+          <!-- 工具执行日志及审批区 (指令与代码) -->
+          <div id="action-flow" class="message-flow hidden">
+            <!-- 工具卡片及审批按钮 -->
+          </div>
+        </section>
+
+        <!-- 4. 设置视图 (Settings) -->
+        <section id="view-settings" class="app-view hidden">
+          <div class="section-title-wrap">
+            <h2 class="section-title">连接状态</h2>
+            <p class="section-subtitle">查看本控制面板与电脑端的底层连接凭证</p>
+          </div>
+          
+          <div class="card settings-card">
+            <div class="setting-row">
+              <div class="setting-desc">
+                <span class="setting-title">局域网服务端 IP</span>
+                <span class="setting-value" id="set-local-ip">读取中...</span>
+              </div>
+              <span class="material-symbols-rounded text-muted">router</span>
+            </div>
+            
+            <div class="setting-row">
+              <div class="setting-desc">
+                <span class="setting-title">Antigravity 端口</span>
+                <span class="setting-value" id="set-ls-port">未检测到</span>
+              </div>
+              <span class="material-symbols-rounded text-muted">lan</span>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-desc">
+                <span class="setting-title">CSRF 令牌验证</span>
+                <span class="setting-value" id="set-csrf-token">未抓取</span>
+              </div>
+              <span class="material-symbols-rounded text-muted">vpn_key</span>
+            </div>
+          </div>
+
+          <div class="about-panel mt-6">
+            <p class="text-center text-xs text-muted">AntiLink Console v1.0.0</p>
+            <p class="text-center text-xs text-muted">运行在极速局域网，与 Antigravity 携手并行</p>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- 底部导航栏 -->
+      <nav class="app-nav">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="material-symbols-rounded">grid_view</span>
+          <span class="nav-label">首页</span>
+        </button>
+        <button class="nav-item" data-view="conversations">
+          <span class="material-symbols-rounded">forum</span>
+          <span class="nav-label">会话</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span class="material-symbols-rounded">settings</span>
+          <span class="nav-label">设置</span>
+        </button>
+      </nav>
+
+    </div>
+
+    <!-- 全局审批弹窗 Modal -->
+    <div id="global-approval-modal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span class="material-symbols-rounded text-amber amber-glow">security</span>
+          <h3>敏感操作审批</h3>
+        </div>
+        <div class="modal-body">
+          <p class="modal-desc">AI 助理正在申请执行以下敏感操作：</p>
+          <div id="modal-tool-info" class="modal-tool-info">
+            <span id="modal-tool-icon" class="material-symbols-rounded">terminal</span>
+            <span id="modal-tool-name">运行终端命令</span>
+          </div>
+          <div id="modal-tool-content" class="modal-content-box"></div>
+          <p class="modal-convo-info">会话 ID: <span id="modal-convo-id-text"></span></p>
+        </div>
+        <div class="modal-footer">
+          <button id="modal-btn-reject" class="btn btn-danger">
+            <span class="material-symbols-rounded">close</span>拒绝
+          </button>
+          <button id="modal-btn-approve" class="btn btn-success">
+            <span class="material-symbols-rounded">done</span>批准执行
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 导入前端逻辑 -->
+    <script src="/js/app.js"></script>
+  </body>
+</html>
